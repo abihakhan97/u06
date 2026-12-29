@@ -1,62 +1,78 @@
-// Gränsen. Här går datan utifrån över till appens egna typer.
-//
-// In kommer unknown: svaret från fetch, och det som låg i localStorage.
-// Ut kommer typerna från types.ts, eller ett besked om att datan inte gick att använda.
-//
-// Gränsen gör två saker:
-//
-//   1. Kontrollerar. Är det ett objekt? Finns fälten? Har de rätt typ?
-//      Det är här dina type guards bor.
-//
-//   2. Översätter. Datan utifrån byggs om till appens språk.
-//      Ta bara med det appen använder, och ge det appens egna namn.
-//
-// Ingen annan fil läser rådata. Allt innanför gränsen litar på typerna,
-// och behöver därför inte kontrollera något en gång till.
+import type { Departure, DepartureStatus, ParsedDepartures } from "./types";
 
-import type { ListItem, ParsedList } from "./types";
+// Kontrollerar om värdet är ett objekt.
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
-// ---------- Exemplet ----------
-//
-// Exemplet känner bara igen evenemang, och tar bara med id och titel.
-// Prova ?source=trasig och ?source=sl och se vad gränsen säger.
-//
-// Två beslut är redan tagna här. Är de rätt för din app?
-//   - Saknas hela listan kastas ett fel, och appen visar felläget.
-//   - Är en enda rad trasig hoppas den över, och resten visas.
-
-export function parseList(data: unknown): ParsedList {
-  if (typeof data !== "object" || data === null) {
-    throw new Error("datan är inte ett objekt");
-  }
-  if (!("events" in data) || !Array.isArray(data.events)) {
-    throw new Error("datan innehåller ingen lista med evenemang");
+// Bestämmer avgångens status.
+function getDepartureStatus(
+  scheduled: string,
+  expected: string,
+  state: string,
+): DepartureStatus {
+  if (state === "CANCELLED") {
+    return { kind: "cancelled" };
   }
 
-  // Array.isArray säger bara att det är en lista, inte vad som ligger i den.
-  const rawItems: unknown[] = data.events;
+  if (Date.parse(expected) > Date.parse(scheduled)) {
+    return { kind: "delayed" };
+  }
 
-  const items: ListItem[] = [];
+  return { kind: "onTime" };
+}
+
+// Kontrollerar alla avgångar från SL.
+export function parseDepartures(data: unknown): ParsedDepartures {
+  if (!isObject(data)) {
+    throw new Error("Datan är inte ett objekt.");
+  }
+
+  if (!Array.isArray(data.departures)) {
+    throw new Error("Datan innehåller inga avgångar.");
+  }
+
+  const rawDepartures: unknown[] = data.departures;
+  const departures: Departure[] = [];
+
   let skipped = 0;
 
-  for (const raw of rawItems) {
-    const item = parseItem(raw);
-    if (item === null) {
-      skipped += 1;
+  for (const raw of rawDepartures) {
+    const departure = parseDeparture(raw);
+
+    if (departure === null) {
+      skipped++;
     } else {
-      items.push(item);
+      departures.push(departure);
     }
   }
 
-  return { items, skipped };
+  return { departures, skipped };
 }
 
 // Kontrollerar en rad och översätter den. Lämnar tillbaka null om raden inte går att använda.
-function parseItem(raw: unknown): ListItem | null {
-  if (typeof raw !== "object" || raw === null) return null;
-  if (!("id" in raw) || typeof raw.id !== "number") return null;
-  if (!("title" in raw) || typeof raw.title !== "string") return null;
+// Kontrollerar och omvandlar en avgång från SL.
+function parseDeparture(raw: unknown): Departure | null {
+  if (!isObject(raw)) return null;
 
-  // Bara det appen använder följer med in. Resten av datan stannar utanför.
-  return { id: raw.id, title: raw.title };
+  if (typeof raw.destination !== "string") return null;
+  if (typeof raw.scheduled !== "string") return null;
+  if (typeof raw.state !== "string") return null;
+
+  if (!isObject(raw.line)) return null;
+  if (typeof raw.line.designation !== "string") return null;
+
+  if (Number.isNaN(Date.parse(raw.scheduled))) return null;
+
+  const expected =
+    typeof raw.expected === "string" && !Number.isNaN(Date.parse(raw.expected))
+      ? raw.expected
+      : raw.scheduled;
+
+  return {
+    line: raw.line.designation,
+    destination: raw.destination,
+    time: expected,
+    status: getDepartureStatus(raw.scheduled, expected, raw.state),
+  };
 }
