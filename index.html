@@ -1,29 +1,71 @@
 <!doctype html>
 <html lang="sv">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>U06 – startrepo</title>
-  </head>
-  <body>
-    <main class="app">
-      <header class="app__header">
-        <div>
-          <h1 class="app__title">Din app</h1>
-          <p class="app__subtitle">Startrepo för u06. Byt namn, text och innehåll.</p>
-        </div>
-        <button class="load-button" id="load-button" type="button" data-state="idle">
-          <span class="load-button__icon" aria-hidden="true"></span>
-          <span class="load-button__label">Ladda data</span>
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hinner jag?</title>
+</head>
+
+<body>
+  <main class="app">
+    <header class="app__header">
+      <div>
+        <h1 class="app__title">Hinner jag?</h1>
+        <p class="app__subtitle">
+          Sök efter en hållplats och se vilka avgångar du hinner med.
+        </p>
+      </div>
+    </header>
+
+    <!-- Sök och spara en hållplats -->
+    <section class="stop-search">
+      <h2>Sök hållplats</h2>
+
+      <form id="stop-form">
+        <label for="stop-search">Hållplats</label>
+        <input type="search" id="stop-search" placeholder="Skriv hållplatsens namn" autocomplete="off" required />
+
+        <ul id="search-results"></ul>
+
+        <label for="walking-time">Gångtid i minuter</label>
+        <input type="number" id="walking-time" min="0" step="1" placeholder="Till exempel 5" required />
+
+        <button type="submit" class="save-button">
+          Spara hållplats
         </button>
-      </header>
+      </form>
+    </section>
 
-      <p class="status" id="status" role="status" aria-live="polite">Tryck på knappen för att ladda data.</p>
+    <!-- Sparade hållplatser -->
+    <section class="saved-stops">
+      <h2>Mina hållplatser</h2>
 
-      <!-- render.ts ritar listan här. Klasserna .events och .event finns i style.css. -->
-      <ul class="events" id="list" aria-label="Lista"></ul>
-    </main>
+      <label for="saved-stops">Välj hållplats</label>
 
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+      <select id="saved-stops">
+        <option value="">Inga sparade hållplatser</option>
+      </select>
+    </section>
+
+    <!-- Kommande avgångar -->
+    <section class="departures">
+      <h2>Nästa avgångar</h2>
+
+      <button class="load-button" id="load-button" type="button" data-state="idle">
+        <span class="load-button__icon" aria-hidden="true"></span>
+        <span class="load-button__label">Ladda avgångar</span>
+      </button>
+
+      <p class="status" id="status" role="status" aria-live="polite">
+        Tryck på knappen för att ladda avgångar.
+      </p>
+
+      <ul class="events" id="list" aria-label="Kommande avgångar"></ul>
+    </section>
+  </main>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+
 </html>
