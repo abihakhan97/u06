@@ -1,4 +1,9 @@
-import type { Departure, DepartureStatus, ParsedDepartures } from "./types";
+import type {
+  Departure,
+  DepartureStatus,
+  ParsedDepartures,
+  Stop,
+} from "./types";
 
 // Kontrollerar om värdet är ett objekt.
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -75,4 +80,28 @@ function parseDeparture(raw: unknown): Departure | null {
     time: expected,
     status: getDepartureStatus(raw.scheduled, expected, raw.state),
   };
+}
+
+// Kontrollerar och omvandlar hållplatser från sites.json.
+export function parseStops(data: unknown): Stop[] {
+  if (!Array.isArray(data)) {
+    throw new Error("Hållplatserna är inte en lista.");
+  }
+
+  const rawStops: unknown[] = data;
+  const stops: Stop[] = [];
+
+  for (const raw of rawStops) {
+    if (!isObject(raw)) continue;
+
+    if (typeof raw.id !== "number") continue;
+    if (typeof raw.name !== "string") continue;
+
+    stops.push({
+      id: raw.id,
+      name: raw.name,
+    });
+  }
+
+  return stops;
 }

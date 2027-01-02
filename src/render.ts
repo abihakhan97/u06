@@ -1,4 +1,4 @@
-import type { Departure, DepartureStatus } from "./types";
+import type { Departure, DepartureStatus, Stop } from "./types";
 
 // Säkerställer att alla möjliga statusar hanteras.
 function assertNever(value: never): never {
@@ -66,4 +66,35 @@ export function renderDepartures(
   }
 
   listEl.replaceChildren(...departures.map(departureToElement));
+}
+
+// Visar sökresultat för hållplatser.
+export function renderSearchResults(
+  listEl: HTMLElement,
+  stops: Stop[],
+  onSelect: (stop: Stop) => void,
+): void {
+  listEl.replaceChildren();
+
+  if (stops.length === 0) {
+    const empty = document.createElement("li");
+    empty.textContent = "Inga hållplatser hittades.";
+    listEl.append(empty);
+    return;
+  }
+
+  for (const stop of stops) {
+    const li = document.createElement("li");
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = stop.name;
+
+    button.addEventListener("click", () => {
+      onSelect(stop);
+    });
+
+    li.append(button);
+    listEl.append(li);
+  }
 }

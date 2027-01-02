@@ -1,7 +1,7 @@
 import { fetchJson, urlFor } from "./api";
-import { parseDepartures } from "./parse";
-import { renderDepartures } from "./render";
-import type { Departure } from "./types";
+import { parseDepartures, parseStops } from "./parse";
+import { renderDepartures, renderSearchResults } from "./render";
+import type { Departure, Stop } from "./types";
 import "./style.css";
 
 // Hämtar avgångar från Centralen.
@@ -28,11 +28,25 @@ function findButton(selector: string): HTMLButtonElement {
   return found;
 }
 
+// Hämtar ett inputfält från HTML.
+function findInput(selector: string): HTMLInputElement {
+  const found = document.querySelector(selector);
+
+  if (!(found instanceof HTMLInputElement)) {
+    throw new Error(`${selector} är inte ett inputfält`);
+  }
+
+  return found;
+}
+
 const el = {
   loadButton: findButton("#load-button"),
   loadLabel: find(".load-button__label"),
   status: find("#status"),
   list: find("#list"),
+
+  stopSearch: findInput("#stop-search"),
+  searchResults: find("#search-results"),
 };
 
 // ---------- 2. state – appens data ----------
@@ -40,9 +54,13 @@ const el = {
 const state: {
   departures: Departure[];
   skipped: number;
+  stops: Stop[];
+  selectedStop: Stop | null;
 } = {
   departures: [],
   skipped: 0,
+  stops: [],
+  selectedStop: null,
 };
 
 // ---------- 3. Actions ----------
@@ -106,6 +124,57 @@ async function load(): Promise<void> {
   }
 }
 
+// Hämtar alla hållplatser från sites.json.
+async function loadStops(): Promise<void> {
+  el.stopSearch.disabled = true;
+  el.stopSearch.placeholder = "Laddar hållplatser…";
+
+  try {
+    const data = await fetchJson(
+      `${import.meta.env.BASE_URL}data/sites.json`,
+      0,
+    );
+
+    state.stops = parseStops(data);
+
+    el.stopSearch.disabled = false;
+    el.stopSearch.placeholder = "Skriv hållplatsens namn";
+  } catch {
+    el.stopSearch.placeholder = "Kunde inte ladda hållplatser.";
+  }
+}
+
+// Sparar den valda hållplatsen i state.
+function selectStop(stop: Stop): void {
+  state.selectedStop = stop;
+
+  el.stopSearch.value = stop.name;
+
+  el.searchResults.replaceChildren();
+}
+
+// Söker efter hållplatser baserat på användarens söktext.
+function searchStops(): void {
+  const searchText = el.stopSearch.value.trim().toLowerCase();
+
+  state.selectedStop = null;
+
+  if (searchText === "") {
+    el.searchResults.replaceChildren();
+    return;
+  }
+
+  const matches = state.stops.filter((stop) =>
+    stop.name.toLowerCase().includes(searchText),
+  );
+
+  renderSearchResults(el.searchResults, matches, selectStop);
+}
+
 // ---------- 4. Wiring ----------
 
 el.loadButton.addEventListener("click", () => void load());
+
+el.stopSearch.addEventListener("input", searchStops);
+
+void loadStops();
